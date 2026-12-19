@@ -11,6 +11,7 @@ const version = require('../package.json').version;
 assert.equal(process.platform, 'darwin', 'Run on a Mac');
 assert.equal(process.arch, 'arm64', 'Run natively on Apple silicon');
 const dmg = path.resolve(`dist/Neo-AI-${version}-mac-arm64.dmg`);
+const zip = path.resolve(`dist/Neo-AI-${version}-mac-arm64.zip`);
 // macOS resolves /var to /private/var when reporting Chromium's profile path.
 const scratch = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'neo-packaged-mac-')));
 const volume = path.join(scratch, 'volume');
@@ -112,6 +113,15 @@ async function close() {
   assert.ok(fs.existsSync(path.join(volume, 'Applications')), 'DMG Applications shortcut');
   execFileSync('ditto', [path.join(volume, 'Neo-AI.app'), installed], { timeout: 60000 });
   execFileSync('hdiutil', ['detach', volume], { stdio: 'inherit', timeout: 30000 }); mounted = false;
+  // A local launch can succeed with only Electron's linker signature. Verify
+  // the final bundles as delivered, including nested frameworks and helpers.
+  const extracted = path.join(scratch, 'zip');
+  execFileSync('ditto', ['-x', '-k', zip, extracted], { timeout: 60000 });
+  for (const bundle of [installed, path.join(extracted, 'Neo-AI.app')]) {
+    execFileSync('codesign', ['--verify', '--deep', '--strict', '--verbose',
+      '-R=identifier "io.github.raycrews.neoai"', bundle], { stdio: 'inherit', timeout: 60000 });
+  }
+  console.log('PASS: both DMG and ZIP contain correctly signed Neo-AI bundles.');
   assert.equal(execFileSync('lipo', ['-archs', executable], { encoding: 'utf8' }).trim(), 'arm64');
   const archive = path.join(installed, 'Contents', 'Resources', 'app.asar');
   assert.equal(JSON.parse(asar.extractFile(archive, 'package.json')).version, version);

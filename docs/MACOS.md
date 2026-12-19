@@ -7,23 +7,25 @@ and everyday use on a physical Mac still need volunteer testing.
 
 ## Install
 
-1. Download the `neo-ai-mac` artifact from the **Build Neo-AI Desktop** workflow
-   and extract its ZIP. The file ending in `mac-arm64.dmg` is the installer.
-2. Optionally verify the files in Terminal from the extracted folder:
-   `shasum -a 256 -c SHA256SUMS-mac-arm64.txt`.
+1. Download the file ending in `mac-arm64.dmg` from
+   [Neo-AI releases](https://github.com/raycrews/neo-ai/releases).
+   For a GitHub Actions build, extract the `neo-ai-mac` artifact first.
+2. To verify a single download, run `shasum -a 256` followed by the file path
+   in Terminal. Compare the result with its entry in `SHA256SUMS-mac-arm64.txt`.
 3. Open the DMG and drag **Neo-AI** into **Applications**. Eject the disk image,
    then launch Neo-AI from Applications.
 
-Development builds are not Developer ID signed or Apple-notarized. macOS may
-block first launch. For a build you trust, attempt to open it, then use
-**System Settings → Privacy & Security → Open Anyway**, if offered. Do not
-disable Gatekeeper globally. If macOS reports damage or malware, stop and report
-the exact message rather than bypassing that warning.
+Development builds use an ad hoc signature that covers the app and its bundled
+components. Apple has not verified the developer or notarized these builds.
+If macOS says it cannot verify the developer and you trust the download, see
+[Apple's first-launch instructions](https://support.apple.com/en-us/102445)
+for **System Settings → Privacy & Security → Open Anyway**. Keep Gatekeeper
+enabled. If macOS reports damage or malware, stop and report the exact message.
 
-The included application ZIP is an alternative package, not a second installer
-that must also be installed. Signing and notarization for public distribution
-require Apple developer credentials; a successful CI build does not verify the
-downloaded application's Gatekeeper experience.
+You can also install the app by extracting the Mac ZIP and moving Neo-AI into
+Applications. Choose one download. Developer ID signing and notarization require
+Apple developer credentials. Automated tests run before downloading from GitHub,
+so they cannot confirm which first-launch prompt your Mac will show.
 
 ## First run and shared libraries
 
@@ -57,17 +59,19 @@ Report the Neo-AI version, Mac chip, macOS version, and exact error or screensho
 ## Build and automated checks
 
 On an Apple silicon Mac with Node.js 24, run `npm ci`, `npm test`, and the Electron
-integration tests listed in `.github/workflows/build.yml`. To create an unsigned
-development package:
+integration tests listed in `.github/workflows/build.yml`. To test locally,
+build both packages with an ad hoc signature and run the packaged app test.
 
 ```bash
-CSC_IDENTITY_AUTO_DISCOVERY=false npm run package:mac -- --config.mac.notarize=false --publish never
+CSC_IDENTITY_AUTO_DISCOVERY=false npm run package:mac -- --config.mac.identity=- --config.mac.notarize=false --publish never
 npm run test:packaged-mac
 ```
 
 The packaged test verifies and mounts the DMG, copies the app to a temporary
-Applications folder, verifies ARM64 architecture, and runs it with temporary
-settings and writing. It checks onboarding, Mac title-bar spacing, saving, an AI
+Applications folder, and extracts the alternative ZIP. It verifies the bundle
+identifier and full code signature in both copies, checks the DMG app's ARM64
+architecture, and runs it with temporary settings and writing. It checks
+onboarding, Mac title-bar spacing, saving, an AI
 reply from a local test server, backups, and persistence after restarting. No
 personal library or real provider is used. GitHub builds remain test artifacts;
 this workflow does not publish a release on a branch or pull request.

@@ -111,11 +111,14 @@ jobs:
           if [[ -n "$CSC_LINK" && -n "$APPLE_ID" && -n "$APPLE_APP_SPECIFIC_PASSWORD" && -n "$APPLE_TEAM_ID" ]]; then
             npm run package:mac -- --publish never
           else
-            echo "Building unsigned development artifacts; configure Apple signing secrets for distribution."
-            unset CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID
-            CSC_IDENTITY_AUTO_DISCOVERY=false npm run package:mac -- --config.mac.notarize=false --publish never
+            echo "Signing development builds ad hoc. Apple distribution requires signing and notarization credentials."
+            # electron-builder skips even ad hoc signatures on pull requests.
+            # Keep this opt-in local to the credential-free preview command.
+            unset CSC_LINK CSC_KEY_PASSWORD CSC_NAME APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID
+            CSC_FOR_PULL_REQUEST=true CSC_IDENTITY_AUTO_DISCOVERY=false \
+              npm run package:mac -- --config.mac.identity=- --config.mac.notarize=false --publish never
           fi
-      - name: Test installed Apple silicon DMG
+      - name: Verify Mac signatures and test the installed Apple silicon DMG
         if: runner.os == 'macOS'
         timeout-minutes: 5
         run: npm run test:packaged-mac
